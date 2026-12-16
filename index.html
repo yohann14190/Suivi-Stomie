@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="fr" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>IléoSuivi — Mon Journal d'Iléostomie</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            teal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              300: '#5eead4',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Empêcher le rebond élastique horizontal et améliorer l'expérience tactile */
+    html, body {
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Masquer les barres de défilement tout en gardant le scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Animation douce des onglets */
+    .tab-content {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col selection:bg-teal-200 selection:text-teal-900">
+
+  <!-- Notification Toast (Remplace alert()) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- En-tête fixe -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white shadow-sm">
+        <i class="ph-bold ph-heartbeat text-xl"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold leading-tight tracking-tight text-slate-900 dark:text-white">IléoSuivi</h1>
+        <p id="header-date" class="text-xs text-slate-500 dark:text-slate-400 font-medium capitalize">Chargement...</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Bouton Mode Sombre / Clair -->
+      <button id="theme-toggle" aria-label="Changer le thème" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95">
+        <i id="theme-icon" class="ph-bold ph-moon text-lg"></i>
+      </button>
+      <!-- Bouton Sauvegarde & Export -->
+      <button onclick="switchTab('export')" aria-label="Sauvegarde et Export" class="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition active:scale-95 relative">
+        <i class="ph-bold ph-export text-lg"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Conteneur Principal (Scrollable avec marge en bas pour la barre de nav) -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-28 space-y-5">
+
+    <!-- ========================================== -->
+    <!-- ONGLET 1 : TABLEAU DE BORD (DASHBOARD)     -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="tab-content space-y-4">
+      
+      <!-- Alerte Stock Bas (Affichée dynamiquement) -->
+      <div id="dashboard-stock-alert" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3.5 flex items-start gap-3">
+        <div class="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 shrink-0">
+          <i class="ph-bold ph-warning-circle text-xl"></i>
+        </div>
+        <div class="flex-1">
+          <h3 class="text-sm font-bold text-amber-900 dark:text-amber-200">Stock faible détecté</h3>
+          <p id="dashboard-stock-alert-text" class="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed"></p>
+          <button onclick="switchTab('stock')" class="mt-2 text-xs font-semibold text-amber-900 dark:text-amber-200 underline flex items-center gap-1">
+            Gérer mon stock <i class="ph-bold ph-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Carte Chronomètre Dernier Soin -->
+      <div class="bg-gradient-to-br from-teal-600 to-teal-800 dark:from-teal-700 dark:to-teal-950 rounded-3xl p-5 text-white shadow-lg shadow-teal-900/10 relative overflow-hidden">
+        <div class="absolute -right-6 -top-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+        <div class="flex justify-between items-start">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-teal-50 text-xs font-semibold backdrop-blur-sm">
+              <i class="ph-bold ph-shield-check"></i> Appareillage actuel
+            </span>
+            <div id="dash-care-elapsed" class="text-3xl font-extrabold mt-3 tracking-tight">Aucun soin</div>
+            <p id="dash-care-details" class="text-xs text-teal-100/90 mt-1">Enregistrez votre premier changement</p>
+          </div>
+          <button onclick="switchTab('care')" class="p-3 rounded-2xl bg-white text-teal-800 font-bold text-xs shadow-sm hover:bg-teal-50 active:scale-95 transition flex flex-col items-center gap-1">
+            <i class="ph-bold ph-plus-circle text-lg text-teal-600"></i>
+            <span>Changer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Carte Hydratation (Cruciale pour l'iléostomie) -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <i class="ph-fill ph-drop text-xl"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Hydratation du jour</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Essentiel pour compenser les pertes</p>
+            </div>
+          </div>
+          <button onclick="openHydrationGoalModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Modifier l'objectif">
+            <i class="ph-bold ph-sliders-horizontal text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Chiffres & Barre de progression -->
+        <div>
+          <div class="flex items-baseline justify-between mb-1.5">
+            <div>
+              <span id="dash-water-current" class="text-2xl font-extrabold text-sky-600 dark:text-sky-400">0</span>
+              <span class="text-sm font-semibold text-slate-500 dark:text-slate-400"> / <span id="dash-water-goal">2000</span> ml</span>
+            </div>
+            <span id="dash-water-percent" class="text-xs font-bold px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300">0%</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden p-0.5">
+            <div id="dash-water-bar" class="h-full bg-gradient-to-r from-sky-400 to-sky-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Boutons d'ajout rapide au pouce -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button onclick="addWater(250)" class="py-2.5 px-3 rounded-2xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition border border-sky-200/60 dark:border-sky-800/50">
+            <i class="ph-bold ph-plus"></i> 250 ml
+          </button>
+          <button onclick="addWater(500)" class="py-2.5 px-3 rounded-2xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition border border-sky-200/60 dark:border-sky-800/50">
+            <i class="ph-bold ph-plus"></i> 500 ml
+          </button>
+          <button onclick="addWater(-250)" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs flex items-center justify-center gap-1 active:scale-95 transition">
+            <i class="ph-bold ph-minus"></i> 250 ml
+          </button>
+        </div>
+      </div>
+
+      <!-- Grille Résumé du Jour (Vidanges & Alimentation) -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- Carte Vidanges du jour -->
+        <div onclick="switchTab('output')" class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm cursor-pointer active:scale-[0.98] transition flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <i class="ph-bold ph-arrows-down-up text-lg"></i>
+            </div>
+            <span class="text-xs font-semibold text-teal-600 dark:text-teal-400 flex items-center gap-0.5">+ Saisir</span>
+          </div>
+          <div class="mt-3">
+            <div id="dash-output-count" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Vidanges aujourd'hui</div>
+            <div id="dash-output-last" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">Aucune saisie</div>
+          </div>
+        </div>
+
+        <!-- Carte Alimentation du jour -->
+        <div onclick="switchTab('output')" class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm cursor-pointer active:scale-[0.98] transition flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i class="ph-bold ph-fork-knife text-lg"></i>
+            </div>
+            <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">+ Noter</span>
+          </div>
+          <div class="mt-3">
+            <div id="dash-food-count" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Aliments testés</div>
+            <div id="dash-food-last" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">Journal alimentaire</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conseils rapides Iléostomie -->
+      <div class="bg-slate-100/80 dark:bg-slate-900/60 rounded-2xl p-4 border border-slate-200/60 dark:border-slate-800/80">
+        <div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+          <i class="ph-fill ph-info text-teal-600 dark:text-teal-400 text-base"></i>
+          <span>Mémo Iléostomie</span>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Pensez à bien mâcher les aliments fibreux (champignons, noix, agrumes, légumes crus) et à boire régulièrement par petites gorgées tout au long de la journée.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ONGLET 2 : JOURNAL DES SOINS               -->
+    <!-- ========================================== -->
+    <section id="tab-care" class="tab-content hidden space-y-5">
+      
+      <!-- Formulaire Nouveau Soin -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+            <i class="ph-bold ph-bandaids text-xl"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Nouveau changement</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Enregistrer un soin d'appareillage</p>
+          </div>
+        </div>
+
+        <form id="care-form" class="space-y-4">
+          <!-- Date et Heure -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Date et heure du soin</label>
+            <input type="datetime-local" id="care-datetime" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <!-- Type d'appareillage -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Type d'appareillage</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="care-type" value="1 pièce" class="peer sr-only" checked />
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-teal-600 peer-checked:text-white peer-checked:border-teal-600 transition">
+                  Système 1 pièce
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="care-type" value="2 pièces (Poche + Support)" class="peer sr-only" />
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-teal-600 peer-checked:text-white peer-checked:border-teal-600 transition">
+                  2 pièces (Complet)
+                </div>
+              </label>
+              <label class="cursor-pointer col-span-2">
+                <input type="radio" name="care-type" value="2 pièces (Poche seule)" class="peer sr-only" />
+                <div class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-teal-600 peer-checked:text-white peer-checked:border-teal-600 transition">
+                  2 pièces (Poche seule conservant le support)
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- État de la peau péristomiale -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">État de la peau péristomiale</label>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="care-skin" value="Saine" class="peer sr-only" checked />
+                <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">
+                  🟢 Saine
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="care-skin" value="Rougeur légère" class="peer sr-only" />
+                <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">
+                  🟠 Rougeur
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="care-skin" value="Irritation / Suintement" class="peer sr-only" />
+                <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 transition">
+                  🔴 Irritation
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Raison du changement -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Raison du changement</label>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="care-reason" value="Préventif" class="peer sr-only" checked />
+                <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-slate-800 dark:peer-checked:bg-teal-600 peer-checked:text-white transition">
+                  Préventif
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="care-reason" value="Fuite" class="peer sr-only" />
+                <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-rose-600 peer-checked:text-white transition">
+                  Fuite
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="care-reason" value="Décollement" class="peer sr-only" />
+                <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-amber-600 peer-checked:text-white transition">
+                  Décollement
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Accessoires utilisés -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Accessoires utilisés</label>
+            <div class="flex flex-wrap gap-2">
+              <label class="cursor-pointer">
+                <input type="checkbox" name="care-acc" value="Anneau protecteur" class="peer sr-only" />
+                <span class="inline-block py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium peer-checked:bg-teal-100 dark:peer-checked:bg-teal-900/60 peer-checked:border-teal-500 peer-checked:text-teal-800 dark:peer-checked:text-teal-200 transition">
+                  + Anneau
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" name="care-acc" value="Pâte" class="peer sr-only" />
+                <span class="inline-block py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium peer-checked:bg-teal-100 dark:peer-checked:bg-teal-900/60 peer-checked:border-teal-500 peer-checked:text-teal-800 dark:peer-checked:text-teal-200 transition">
+                  + Pâte
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" name="care-acc" value="Spray protecteur" class="peer sr-only" />
+                <span class="inline-block py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium peer-checked:bg-teal-100 dark:peer-checked:bg-teal-900/60 peer-checked:border-teal-500 peer-checked:text-teal-800 dark:peer-checked:text-teal-200 transition">
+                  + Spray protecteur
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" name="care-acc" value="Ceinture" class="peer sr-only" />
+                <span class="inline-block py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium peer-checked:bg-teal-100 dark:peer-checked:bg-teal-900/60 peer-checked:border-teal-500 peer-checked:text-teal-800 dark:peer-checked:text-teal-200 transition">
+                  + Ceinture
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" name="care-acc" value="Poudre" class="peer sr-only" />
+                <span class="inline-block py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium peer-checked:bg-teal-100 dark:peer-checked:bg-teal-900/60 peer-checked:border-teal-500 peer-checked:text-teal-800 dark:peer-checked:text-teal-200 transition">
+                  + Poudre
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Note libre -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Note / Observation (optionnel)</label>
+            <input type="text" id="care-note" placeholder="Ex: Découpe 32mm, peau un peu sensible à droite..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <!-- Option décrémentation automatique du stock -->
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer">
+            <input type="checkbox" id="care-decrement-stock" checked class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500" />
+            <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Déduire automatiquement le matériel de mon stock</span>
+          </label>
+
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-600/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <i class="ph-bold ph-check-circle text-lg"></i> Enregistrer ce soin
+          </button>
+        </form>
+      </div>
+
+      <!-- Historique des soins -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">Historique des soins</h3>
+          <span id="care-history-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 soin</span>
+        </div>
+        <div id="care-history-list" class="space-y-3">
+          <!-- Injecté par JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ONGLET 3 : DÉBIT / VIDANGES & ALIMENTATION -->
+    <!-- ========================================== -->
+    <section id="tab-output" class="tab-content hidden space-y-5">
+      
+      <!-- Sélecteur Sous-onglet (Vidanges vs Alimentation) -->
+      <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800">
+        <button id="subtab-btn-effluent" onclick="switchSubTab('effluent')" class="py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm transition">
+          Vidanges & Débit
+        </button>
+        <button id="subtab-btn-food" onclick="switchSubTab('food')" class="py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+          Journal Alimentaire
+        </button>
+      </div>
+
+      <!-- SOUS-SECTION A : VIDANGES / EFFLUENTS -->
+      <div id="subtab-effluent" class="space-y-5">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <i class="ph-bold ph-waves text-xl"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Enregistrer une vidange</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Suivi de la consistance et du volume</p>
+            </div>
+          </div>
+
+          <form id="output-form" class="space-y-4">
+            <!-- Consistance -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Consistance des effluents</label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-consistency" value="Très liquide" class="peer sr-only" />
+                  <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 transition">
+                    💧 Très liquide
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-consistency" value="Liquide / Épais" class="peer sr-only" checked />
+                  <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-teal-600 peer-checked:text-white peer-checked:border-teal-600 transition">
+                    🥣 Liquide/Épais
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-consistency" value="Pâteux" class="peer sr-only" />
+                  <div class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-semibold peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">
+                    🍮 Pâteux
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Volume estimé -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Volume estimé</label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-volume" value="Faible (1/3)" class="peer sr-only" />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-slate-800 dark:peer-checked:bg-teal-600 peer-checked:text-white transition">
+                    Faible (1/3)
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-volume" value="Moyen (1/2)" class="peer sr-only" checked />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-slate-800 dark:peer-checked:bg-teal-600 peer-checked:text-white transition">
+                    Moyen (1/2)
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="out-volume" value="Abondant (Plein)" class="peer sr-only" />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-amber-600 peer-checked:text-white transition">
+                    Abondant
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Symptômes associés -->
+            <div class="flex gap-3">
+              <label class="flex-1 cursor-pointer">
+                <input type="checkbox" id="out-gas" class="peer sr-only" />
+                <div class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-amber-100 dark:peer-checked:bg-amber-900/50 peer-checked:border-amber-500 peer-checked:text-amber-800 dark:peer-checked:text-amber-200 transition">
+                  💨 Gaz importants
+                </div>
+              </label>
+              <label class="flex-1 cursor-pointer">
+                <input type="checkbox" id="out-pain" class="peer sr-only" />
+                <div class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-xs font-medium peer-checked:bg-rose-100 dark:peer-checked:bg-rose-900/50 peer-checked:border-rose-500 peer-checked:text-rose-800 dark:peer-checked:text-rose-200 transition">
+                  ⚡ Crampes / Douleur
+                </div>
+              </label>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-600/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <i class="ph-bold ph-plus-circle text-lg"></i> Ajouter cette vidange
+            </button>
+          </form>
+        </div>
+
+        <!-- Historique des vidanges -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">Dernières vidanges</h3>
+            <span id="output-history-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 entrée</span>
+          </div>
+          <div id="output-history-list" class="space-y-2.5">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- SOUS-SECTION B : JOURNAL ALIMENTAIRE -->
+      <div id="subtab-food" class="hidden space-y-5">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i class="ph-bold ph-bowl-food text-xl"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Tester un aliment</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Repérer les aliments qui épaississent ou accélèrent</p>
+            </div>
+          </div>
+
+          <form id="food-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Aliment ou repas testé</label>
+              <input type="text" id="food-name" required placeholder="Ex: Banane, Riz blanc, Compote, Salade verte..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Réaction / Tolérance</label>
+              <div class="grid grid-cols-1 gap-2">
+                <label class="cursor-pointer">
+                  <input type="radio" name="food-tolerance" value="Bien toléré / Épaissit" class="peer sr-only" checked />
+                  <div class="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition flex items-center justify-between">
+                    <span>✅ Bien toléré (ou épaissit le débit)</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="food-tolerance" value="Débit accru / Liquide" class="peer sr-only" />
+                  <div class="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 transition flex items-center justify-between">
+                    <span>💧 Accélère le transit / Rend liquide</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="food-tolerance" value="Gaz / Odeurs / Blocage" class="peer sr-only" />
+                  <div class="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold peer-checked:bg-amber-600 peer-checked:text-white peer-checked:border-amber-600 transition flex items-center justify-between">
+                    <span>⚠️ Gaz, odeurs ou sensation de blocage</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <i class="ph-bold ph-plus-circle text-lg"></i> Ajouter au journal alimentaire
+            </button>
+          </form>
+        </div>
+
+        <!-- Historique alimentaire -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">Mes notes alimentaires</h3>
+            <span id="food-history-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 aliment</span>
+          </div>
+          <div id="food-history-list" class="space-y-2.5">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ONGLET 4 : STOCKS & RÉFÉRENCES PHARMACIE   -->
+    <!-- ========================================== -->
+    <section id="tab-stock" class="tab-content hidden space-y-5">
+      
+      <!-- Gestion des quantités en stock -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <i class="ph-bold ph-package text-xl"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Mon Stock Matériel</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Alerte automatique si stock ≤ 5</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-1">
+          <!-- Item Stock : Poches -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                Poches vidables
+                <span id="badge-stock-pouches" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Bas</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Unités restantes</div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="updateStock('pouches', -1)" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-700 dark:text-slate-200 font-bold active:scale-90 transition">
+                <i class="ph-bold ph-minus"></i>
+              </button>
+              <span id="stock-val-pouches" class="w-8 text-center text-base font-extrabold text-slate-900 dark:text-white">15</span>
+              <button onclick="updateStock('pouches', 1)" class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold active:scale-90 transition">
+                <i class="ph-bold ph-plus"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item Stock : Supports (2 pièces) -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                Supports (si 2 pièces)
+                <span id="badge-stock-wafers" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Bas</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Plaques restantes</div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="updateStock('wafers', -1)" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-700 dark:text-slate-200 font-bold active:scale-90 transition">
+                <i class="ph-bold ph-minus"></i>
+              </button>
+              <span id="stock-val-wafers" class="w-8 text-center text-base font-extrabold text-slate-900 dark:text-white">10</span>
+              <button onclick="updateStock('wafers', 1)" class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold active:scale-90 transition">
+                <i class="ph-bold ph-plus"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item Stock : Anneaux / Pâte -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                Anneaux / Accessoires
+                <span id="badge-stock-rings" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Bas</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Unités restantes</div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="updateStock('rings', -1)" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-700 dark:text-slate-200 font-bold active:scale-90 transition">
+                <i class="ph-bold ph-minus"></i>
+              </button>
+              <span id="stock-val-rings" class="w-8 text-center text-base font-extrabold text-slate-900 dark:text-white">12</span>
+              <button onclick="updateStock('rings', 1)" class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold active:scale-90 transition">
+                <i class="ph-bold ph-plus"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fiche Mémo Références Pharmacie / LPPR -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i class="ph-bold ph-identification-card text-xl"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Mémo Pharmacie & LPPR</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Vos références exactes à présenter</p>
+            </div>
+          </div>
+          <button onclick="copyRefsToClipboard()" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center gap-1 active:scale-95 transition">
+            <i class="ph-bold ph-copy"></i> Copier
+          </button>
+        </div>
+
+        <form id="refs-form" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Marque / Fabricant</label>
+              <input type="text" id="ref-brand" placeholder="Ex: Coloplast, Hollister..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Diamètre découpe</label>
+              <input type="text" id="ref-diameter" placeholder="Ex: 30 mm (ovale)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Modèle & Référence Poche / Support</label>
+            <input type="text" id="ref-model" placeholder="Ex: SenSura Mio Concave - Réf 18371" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Codes LPPR / Accessoires</label>
+            <textarea id="ref-lppr" rows="2" placeholder="Ex: Anneaux Brava 12030, Spray retrait..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-2xl bg-slate-900 dark:bg-teal-600 text-white font-bold text-xs active:scale-[0.98] transition">
+            Enregistrer ma fiche matériel
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ONGLET 5 : SAUVEGARDE & EXPORT MÉDICAL     -->
+    <!-- ========================================== -->
+    <section id="tab-export" class="tab-content hidden space-y-5">
+      
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+            <i class="ph-bold ph-shield-check text-xl"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Confidentialité & Export</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Données 100 % stockées sur votre appareil</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl">
+          Aucune donnée n'est envoyée sur Internet. Pensez à exporter régulièrement une sauvegarde ou à générer un bilan avant votre rendez-vous avec votre stomathérapeute.
+        </p>
+
+        <!-- Export Bilan Stomathérapeute (CSV / Texte) -->
+        <div class="space-y-2.5 pt-1">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Pour votre consultation</h3>
+          
+          <button onclick="exportMedicalSummary()" class="w-full py-3.5 px-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-600/20 active:scale-[0.98] transition flex items-center justify-between">
+            <span class="flex items-center gap-2.5">
+              <i class="ph-bold ph-file-text text-xl"></i>
+              <span>Bilan Stomathérapeute (.txt)</span>
+            </span>
+            <i class="ph-bold ph-download-simple"></i>
+          </button>
+
+          <button onclick="exportCSV()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.98] transition flex items-center justify-between">
+            <span class="flex items-center gap-2.5">
+              <i class="ph-bold ph-table text-xl"></i>
+              <span>Exporter tableau Excel (.csv)</span>
+            </span>
+            <i class="ph-bold ph-download-simple"></i>
+          </button>
+        </div>
+
+        <!-- Sauvegarde & Restauration complète (JSON) -->
+        <div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Sauvegarde de sécurité</h3>
+          
+          <button onclick="exportJSON()" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs active:scale-[0.98] transition flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <i class="ph-bold ph-floppy-disk text-lg text-teal-600"></i>
+              <span>Télécharger sauvegarde complète (.json)</span>
+            </span>
+            <i class="ph-bold ph-arrow-down"></i>
+          </button>
+
+          <label class="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer transition flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <i class="ph-bold ph-upload-simple text-lg text-teal-600"></i>
+              <span>Restaurer une sauvegarde (.json)</span>
+            </span>
+            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Bouton retour -->
+      <button onclick="switchTab('dashboard')" class="w-full py-3 rounded-2xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition">
+        ← Retour au tableau de bord
+      </button>
+    </section>
+
+  </main>
+
+  <!-- Modale Objectif Hydratation (Remplace prompt()) -->
+  <div id="hydration-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 w-full max-w-sm border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Objectif d'hydratation</h3>
+        <button onclick="closeHydrationGoalModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Avec une iléostomie, il est généralement recommandé de boire entre <strong>1500 ml et 2500 ml</strong> par jour selon votre débit.
+      </p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Objectif quotidien (en ml)</label>
+        <input type="number" id="modal-water-goal-input" step="100" min="500" max="5000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeHydrationGoalModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">Annuler</button>
+        <button onclick="saveHydrationGoal()" class="flex-1 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barre de Navigation Inférieure (Mobile-First Ergonomique) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 pb-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
+      
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-teal-600 dark:text-teal-400 transition">
+        <i class="ph-fill ph-house text-xl"></i>
+        <span class="text-[11px] font-bold">Accueil</span>
+      </button>
+
+      <button onclick="switchTab('care')" id="nav-care" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition">
+        <i class="ph-bold ph-bandaids text-xl"></i>
+        <span class="text-[11px] font-semibold">Soins</span>
+      </button>
+
+      <button onclick="switchTab('output')" id="nav-output" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition">
+        <i class="ph-bold ph-waves text-xl"></i>
+        <span class="text-[11px] font-semibold">Débit & Repas</span>
+      </button>
+
+      <button onclick="switchTab('stock')" id="nav-stock" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition relative">
+        <span id="nav-stock-dot" class="hidden absolute top-2.5 right-6 w-2 h-2 rounded-full bg-amber-500"></span>
+        <i class="ph-bold ph-package text-xl"></i>
+        <span class="text-[11px] font-semibold">Stock & Réfs</span>
+      </button>
+
+    </div>
+  </nav>
+
+  <!-- Logique Applicative JavaScript (100% Locale + Manifest PWA dynamique) -->
+  <script>
+    // =========================================================================
+    // 1. INITIALISATION PWA (MANIFEST & SERVICE WORKER INLINE POUR INSTALLATION)
+    // =========================================================================
+    (function setupPWA() {
+      const manifest = {
+        name: "IléoSuivi - Suivi Iléostomie",
+        short_name: "IléoSuivi",
+        description: "Application locale de suivi quotidien d'iléostomie",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0d9488",
+        icons: [
+          {
+            src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230d9488'/><path d='M50 75C50 75 20 56 20 36C20 26 28 19 37 19C43 19 48 22 50 27C52 22 57 19 63 19C72 19 80 26 80 36C80 56 50 75 50 75Z' fill='white'/></svg>",
+            sizes: "192x192",
+            type: "image/svg+xml"
+          }
+        ]
+      };
+      const stringManifest = JSON.stringify(manifest);
+      const blob = new Blob([stringManifest], { type: 'application/json' });
+      const manifestURL = URL.createObjectURL(blob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestURL;
+      document.head.appendChild(link);
+    })();
+
+    // =========================================================================
+    // 2. GESTION DE L'ÉTAT (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'ileosuivi_data_v1';
+
+    // État par défaut
+    const defaultState = {
+      theme: 'light',
+      waterGoal: 2000,
+      hydration: {}, // format: { "2026-12-16": 1250 }
+      cares: [],     // { id, datetime, type, skin, reason, accessories, note }
+      outputs: [],   // { id, timestamp, consistency, volume, gas, pain }
+      foods: [],     // { id, timestamp, name, tolerance }
+      stock: {
+        pouches: 15,
+        wafers: 10,
+        rings: 12
+      },
+      references: {
+        brand: '',
+        diameter: '',
+        model: '',
+        lppr: ''
+      }
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          stock: { ...defaultState.stock, ...(parsed.stock || {}) },
+          references: { ...defaultState.references, ...(parsed.references || {}) }
+        };
+      } catch (e) {
+        console.error("Erreur lecture localStorage:", e);
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast("Erreur lors de la sauvegarde locale.", "error");
+      }
+    }
+
+    // Utilitaires de date
+    function getTodayKey() {
+      const now = new Date();
+      return now.toISOString().split('T')[0];
+    }
+
+    function getLocalDatetimeInputFormat() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      return now.toISOString().slice(0, 16);
+    }
+
+    function formatDateFr(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // =========================================================================
+    // 3. NOTIFICATIONS TOAST & THÈME
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'warning' ? 'bg-amber-600' : 'bg-slate-900 dark:bg-teal-700');
+      
+      toast.className = `${bgClass} text-white px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold flex items-center gap-2.5 transform transition-all duration-300 translate-y-[-10px] opacity-0`;
+      toast.innerHTML = `<i class="ph-bold ${type === 'error' ? 'ph-warning' : 'ph-check-circle'} text-base"></i><span>${message}</span>`;
+      
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-[-10px]', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-[-10px]');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('theme-icon');
+      if (appState.theme === 'dark') {
+        html.classList.add('dark');
+        icon.className = 'ph-bold ph-sun text-lg text-amber-400';
+      } else {
+        html.classList.remove('dark');
+        icon.className = 'ph-bold ph-moon text-lg';
+      }
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    });
+
+    // =========================================================================
+    // 4. NAVIGATION ONGLETS & SOUS-ONGLETS
+    // =========================================================================
+    function switchTab(tabName) {
+      // Masquer toutes les sections
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      // Mettre à jour la barre inférieure
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-teal-600', 'dark:text-teal-400');
+        btn.classList.add('text-slate-400', 'dark:text-slate-500');
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = icon.className.replace('ph-fill', 'ph-bold');
+      });
+
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-400', 'dark:text-slate-500');
+        activeBtn.classList.add('text-teal-600', 'dark:text-teal-400');
+        const icon = activeBtn.querySelector('i');
+        if (icon) icon.className = icon.className.replace('ph-bold', 'ph-fill');
+      }
+
+      // Rafraîchir les données affichées
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchSubTab(subName) {
+      const btnEff = document.getElementById('subtab-btn-effluent');
+      const btnFood = document.getElementById('subtab-btn-food');
+      const secEff = document.getElementById('subtab-effluent');
+      const secFood = document.getElementById('subtab-food');
+
+      if (subName === 'effluent') {
+        secEff.classList.remove('hidden');
+        secFood.classList.add('hidden');
+        btnEff.className = "py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm transition";
+        btnFood.className = "py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition";
+      } else {
+        secFood.classList.remove('hidden');
+        secEff.classList.add('hidden');
+        btnFood.className = "py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-sm transition";
+        btnEff.className = "py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition";
+      }
+    }
+
+    // =========================================================================
+    // 5. HYDRATATION
+    // =========================================================================
+    function addWater(amount) {
+      const today = getTodayKey();
+      const current = appState.hydration[today] || 0;
+      const next = Math.max(0, current + amount);
+      appState.hydration[today] = next;
+      saveState();
+      renderDashboard();
+      if (amount > 0) {
+        showToast(`+${amount} ml enregistrés 💧`);
+      }
+    }
+
+    function openHydrationGoalModal() {
+      document.getElementById('modal-water-goal-input').value = appState.waterGoal;
+      document.getElementById('hydration-modal').classList.remove('hidden');
+    }
+
+    function closeHydrationGoalModal() {
+      document.getElementById('hydration-modal').classList.add('hidden');
+    }
+
+    function saveHydrationGoal() {
+      const val = parseInt(document.getElementById('modal-water-goal-input').value, 10);
+      if (val && val >= 500 && val <= 6000) {
+        appState.waterGoal = val;
+        saveState();
+        renderDashboard();
+        closeHydrationGoalModal();
+        showToast(`Objectif fixé à ${val} ml`);
+      } else {
+        showToast("Veuillez entrer une valeur valide (500 - 6000 ml)", "error");
+      }
+    }
+
+    // =========================================================================
+    // 6. JOURNAL DES SOINS (CHANGEMENTS D'APPAREILLAGE)
+    // =========================================================================
+    document.getElementById('care-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const datetime = document.getElementById('care-datetime').value;
+      const type = document.querySelector('input[name="care-type"]:checked').value;
+      const skin = document.querySelector('input[name="care-skin"]:checked').value;
+      const reason = document.querySelector('input[name="care-reason"]:checked').value;
+      const note = document.getElementById('care-note').value.trim();
+      const decrement = document.getElementById('care-decrement-stock').checked;
+
+      const accessories = Array.from(document.querySelectorAll('input[name="care-acc"]:checked')).map(cb => cb.value);
+
+      const newCare = {
+        id: Date.now().toString(),
+        datetime: datetime || new Date().toISOString(),
+        type,
+        skin,
+        reason,
+        accessories,
+        note
+      };
+
+      appState.cares.unshift(newCare);
+      // Trier du plus récent au plus ancien
+      appState.cares.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+
+      // Décrémentation automatique du stock si cochée
+      if (decrement) {
+        appState.stock.pouches = Math.max(0, appState.stock.pouches - 1);
+        if (type.includes('Complet')) {
+          appState.stock.wafers = Math.max(0, appState.stock.wafers - 1);
+        }
+        if (accessories.includes('Anneau protecteur')) {
+          appState.stock.rings = Math.max(0, appState.stock.rings - 1);
+        }
+      }
+
+      saveState();
+      e.target.reset();
+      document.getElementById('care-datetime').value = getLocalDatetimeInputFormat();
+      document.getElementById('care-decrement-stock').checked = true;
+      
+      renderAll();
+      showToast("Changement d'appareillage enregistré !");
+    });
+
+    function deleteCare(id) {
+      appState.cares = appState.cares.filter(c => c.id !== id);
+      saveState();
+      renderAll();
+      showToast("Entrée supprimée", "warning");
+    }
+
+    // =========================================================================
+    // 7. SUIVI DU DÉBIT (VIDANGES) & ALIMENTATION
+    // =========================================================================
+    document.getElementById('output-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const consistency = document.querySelector('input[name="out-consistency"]:checked').value;
+      const volume = document.querySelector('input[name="out-volume"]:checked').value;
+      const gas = document.getElementById('out-gas').checked;
+      const pain = document.getElementById('out-pain').checked;
+
+      appState.outputs.unshift({
+        id: Date.now().toString(),
+        timestamp: new Date().toISOString(),
+        consistency,
+        volume,
+        gas,
+        pain
+      });
+
+      saveState();
+      e.target.reset();
+      renderAll();
+      showToast("Vidange enregistrée !");
+    });
+
+    function deleteOutput(id) {
+      appState.outputs = appState.outputs.filter(o => o.id !== id);
+      saveState();
+      renderAll();
+      showToast("Vidange supprimée", "warning");
+    }
+
+    document.getElementById('food-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('food-name').value.trim();
+      const tolerance = document.querySelector('input[name="food-tolerance"]:checked').value;
+      if (!name) return;
+
+      appState.foods.unshift({
+        id: Date.now().toString(),
+        timestamp: new Date().toISOString(),
+        name,
+        tolerance
+      });
+
+      saveState();
+      e.target.reset();
+      renderAll();
+      showToast("Aliment ajouté au journal !");
+    });
+
+    function deleteFood(id) {
+      appState.foods = appState.foods.filter(f => f.id !== id);
+      saveState();
+      renderAll();
+      showToast("Note alimentaire supprimée", "warning");
+    }
+
+    // =========================================================================
+    // 8. GESTION DES STOCKS & RÉFÉRENCES PHARMACIE
+    // =========================================================================
+    function updateStock(item, delta) {
+      appState.stock[item] = Math.max(0, (appState.stock[item] || 0) + delta);
+      saveState();
+      renderStock();
+      renderDashboard();
+    }
+
+    document.getElementById('refs-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      appState.references = {
+        brand: document.getElementById('ref-brand').value.trim(),
+        diameter: document.getElementById('ref-diameter').value.trim(),
+        model: document.getElementById('ref-model').value.trim(),
+        lppr: document.getElementById('ref-lppr').value.trim()
+      };
+      saveState();
+      showToast("Fiche références enregistrée !");
+    });
+
+    function copyRefsToClipboard() {
+      const r = appState.references;
+      const text = `Mes références Iléostomie :\n- Marque : ${r.brand || 'Non renseignée'}\n- Modèle : ${r.model || 'Non renseigné'}\n- Découpe : ${r.diameter || 'Non renseignée'}\n- Codes LPPR / Accessoires : ${r.lppr || 'Aucun'}`;
+      
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      
+      showToast("Références copiées dans le presse-papiers !");
+    }
+
+    // =========================================================================
+    // 9. EXPORT & SAUVEGARDE (JSON, CSV, BILAN STOMATHÉRAPEUTE)
+    // =========================================================================
+    function downloadFile(content, filename, contentType) {
+      const blob = new Blob([content], { type: contentType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportJSON() {
+      const dateStr = getTodayKey();
+      downloadFile(JSON.stringify(appState, null, 2), `ileosuivi_sauvegarde_${dateStr}.json`, 'application/json');
+      showToast("Sauvegarde JSON téléchargée !");
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && typeof imported === 'object' && Array.isArray(imported.cares)) {
+            appState = { ...structuredClone(defaultState), ...imported };
+            saveState();
+            applyTheme();
+            renderAll();
+            showToast("Données restaurées avec succès !");
+          } else {
+            showToast("Fichier de sauvegarde invalide.", "error");
+          }
+        } catch (err) {
+          showToast("Impossible de lire le fichier JSON.", "error");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV() {
+      let csv = "Type;Date_Heure;Detail_1;Detail_2;Detail_3;Note\n";
+      appState.cares.forEach(c => {
+        csv += `Soin;${c.datetime};${c.type};Peau: ${c.skin};Raison: ${c.reason};${(c.note || '').replace(/;/g, ',')}\n`;
+      });
+      appState.outputs.forEach(o => {
+        csv += `Vidange;${o.timestamp};${o.consistency};${o.volume};Gaz:${o.gas ? 'Oui' : 'Non'} Douleur:${o.pain ? 'Oui' : 'Non'};\n`;
+      });
+      appState.foods.forEach(f => {
+        csv += `Aliment;${f.timestamp};${f.name.replace(/;/g, ',')};${f.tolerance};;\n`;
+      });
+      downloadFile("\uFEFF" + csv, `ileosuivi_tableau_${getTodayKey()}.csv`, 'text/csv;charset=utf-8;');
+      showToast("Tableau CSV exporté !");
+    }
+
+    function exportMedicalSummary() {
+      const today = getTodayKey();
+      const waterToday = appState.hydration[today] || 0;
+      let txt = `====================================================\n`;
+      txt += `BILAN DE SUIVI ILÉOSTOMIE - Généré le ${new Date().toLocaleDateString('fr-FR')}\n`;
+      txt += `====================================================\n\n`;
+
+      txt += `1. MATÉRIEL UTILISÉ\n`;
+      txt += `- Marque : ${appState.references.brand || 'Non renseignée'}\n`;
+      txt += `- Modèle : ${appState.references.model || 'Non renseigné'}\n`;
+      txt += `- Diamètre : ${appState.references.diameter || 'Non renseigné'}\n\n`;
+
+      txt += `2. HYDRATATION DU JOUR\n`;
+      txt += `- Consommation aujourd'hui : ${waterToday} ml / Objectif : ${appState.waterGoal} ml\n\n`;
+
+      txt += `3. DERNIERS CHANGEMENTS D'APPAREILLAGE (${appState.cares.length} au total)\n`;
+      appState.cares.slice(0, 10).forEach(c => {
+        txt += `* ${formatDateFr(c.datetime)} | ${c.type} | Peau : ${c.skin} | Raison : ${c.reason}`;
+        if (c.accessories && c.accessories.length) txt += ` | Accessoires : ${c.accessories.join(', ')}`;
+        if (c.note) txt += ` | Note : ${c.note}`;
+        txt += `\n`;
+      });
+
+      txt += `\n4. DERNIÈRES VIDANGES / DÉBIT (${appState.outputs.length} au total)\n`;
+      appState.outputs.slice(0, 15).forEach(o => {
+        txt += `* ${formatDateFr(o.timestamp)} | ${o.consistency} | Vol: ${o.volume}${o.gas ? ' | Gaz' : ''}${o.pain ? ' | Douleur' : ''}\n`;
+      });
+
+      txt += `\n5. OBSERVATIONS ALIMENTAIRES\n`;
+      appState.foods.slice(0, 15).forEach(f => {
+        txt += `* ${f.name} -> ${f.tolerance}\n`;
+      });
+
+      downloadFile(txt, `bilan_stomatherapeute_${today}.txt`, 'text/plain;charset=utf-8;');
+      showToast("Bilan stomathérapeute généré !");
+    }
+
+    // =========================================================================
+    // 10. RENDU DE L'INTERFACE (UI RENDERERS)
+    // =========================================================================
+    function renderDashboard() {
+      const today = getTodayKey();
+      
+      // Date en-tête
+      document.getElementById('header-date').textContent = new Date().toLocaleDateString('fr-FR', {
+        weekday: 'long', day: 'numeric', month: 'long'
+      });
+
+      // Hydratation
+      const currentWater = appState.hydration[today] || 0;
+      const goal = appState.waterGoal || 2000;
+      const pct = Math.min(100, Math.round((currentWater / goal) * 100));
+      
+      document.getElementById('dash-water-current').textContent = currentWater;
+      document.getElementById('dash-water-goal').textContent = goal;
+      document.getElementById('dash-water-percent').textContent = `${pct}%`;
+      document.getElementById('dash-water-bar').style.width = `${pct}%`;
+
+      // Temps écoulé depuis dernier soin
+      const elapsedEl = document.getElementById('dash-care-elapsed');
+      const detailsEl = document.getElementById('dash-care-details');
+      if (appState.cares.length > 0) {
+        const lastCare = appState.cares[0];
+        const diffMs = Date.now() - new Date(lastCare.datetime).getTime();
+        const diffHours = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+        const days = Math.floor(diffHours / 24);
+        const hours = diffHours % 24;
+
+        if (days > 0) {
+          elapsedEl.textContent = `${days}j ${hours}h`;
+        } else {
+          elapsedEl.textContent = `${hours}h`;
+        }
+        detailsEl.textContent = `Posé le ${formatDateFr(lastCare.datetime)} (${lastCare.type})`;
+      } else {
+        elapsedEl.textContent = "Aucun soin";
+        detailsEl.textContent = "Appuyez sur Changer pour démarrer le suivi";
+      }
+
+      // Vidanges du jour
+      const todaysOutputs = appState.outputs.filter(o => o.timestamp.startsWith(today));
+      document.getElementById('dash-output-count').textContent = todaysOutputs.length;
+      if (todaysOutputs.length > 0) {
+        const lastOut = todaysOutputs[0];
+        document.getElementById('dash-output-last').textContent = `Dernière : ${lastOut.consistency}`;
+      } else {
+        document.getElementById('dash-output-last').textContent = "Aucune vidange aujourd'hui";
+      }
+
+      // Alimentation
+      document.getElementById('dash-food-count').textContent = appState.foods.length;
+      if (appState.foods.length > 0) {
+        document.getElementById('dash-food-last').textContent = `Dernier : ${appState.foods[0].name}`;
+      } else {
+        document.getElementById('dash-food-last').textContent = "Noter un repas";
+      }
+
+      // Alerte Stock bas
+      const lowItems = [];
+      if (appState.stock.pouches <= 5) lowItems.push(`Poches (${appState.stock.pouches})`);
+      if (appState.stock.wafers <= 5) lowItems.push(`Supports (${appState.stock.wafers})`);
+      if (appState.stock.rings <= 5) lowItems.push(`Anneaux (${appState.stock.rings})`);
+
+      const alertBox = document.getElementById('dashboard-stock-alert');
+      const navDot = document.getElementById('nav-stock-dot');
+      if (lowItems.length > 0) {
+        alertBox.classList.remove('hidden');
+        navDot.classList.remove('hidden');
+        document.getElementById('dashboard-stock-alert-text').textContent = `Quantité restante faible pour : ${lowItems.join(', ')}.`;
+      } else {
+        alertBox.classList.add('hidden');
+        navDot.classList.add('hidden');
+      }
+    }
+
+    function renderCareHistory() {
+      const list = document.getElementById('care-history-list');
+      document.getElementById('care-history-count').textContent = `${appState.cares.length} soin(s)`;
+
+      if (appState.cares.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800">Aucun changement enregistré pour le moment.</div>`;
+        return;
+      }
+
+      list.innerHTML = appState.cares.map(c => {
+        const skinBadge = c.skin === 'Saine' 
+          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' 
+          : (c.skin === 'Rougeur légère' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300');
+
+        const accHtml = (c.accessories && c.accessories.length > 0)
+          ? `<div class="flex flex-wrap gap-1 mt-2">${c.accessories.map(a => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">${a}</span>`).join('')}</div>`
+          : '';
+
+        return `
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex justify-between items-start gap-3">
+            <div class="space-y-1 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${formatDateFr(c.datetime)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${skinBadge}">Peau : ${c.skin}</span>
+              </div>
+              <div class="text-xs font-medium text-teal-700 dark:text-teal-400">${c.type} • <span class="text-slate-500 dark:text-slate-400">${c.reason}</span></div>
+              ${accHtml}
+              ${c.note ? `<p class="text-xs text-slate-500 dark:text-slate-400 italic mt-1">"${c.note}"</p>` : ''}
+            </div>
+            <button onclick="deleteCare('${c.id}')" aria-label="Supprimer" class="p-2 text-slate-400 hover:text-rose-600 transition">
+              <i class="ph-bold ph-trash"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOutputAndFood() {
+      // Rendu Vidanges
+      const outList = document.getElementById('output-history-list');
+      document.getElementById('output-history-count').textContent = `${appState.outputs.length} entrée(s)`;
+
+      if (appState.outputs.length === 0) {
+        outList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800">Aucune vidange enregistrée.</div>`;
+      } else {
+        outList.innerHTML = appState.outputs.slice(0, 20).map(o => `
+          <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${o.consistency}</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${o.volume}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+                <span>${formatDateFr(o.timestamp)}</span>
+                ${o.gas ? '<span class="text-amber-600 font-semibold">• Gaz</span>' : ''}
+                ${o.pain ? '<span class="text-rose-600 font-semibold">• Douleur</span>' : ''}
+              </div>
+            </div>
+            <button onclick="deleteOutput('${o.id}')" class="p-2 text-slate-400 hover:text-rose-600 transition">
+              <i class="ph-bold ph-trash"></i>
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // Rendu Alimentation
+      const foodList = document.getElementById('food-history-list');
+      document.getElementById('food-history-count').textContent = `${appState.foods.length} aliment(s)`;
+
+      if (appState.foods.length === 0) {
+        foodList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800">Aucun aliment testé pour le moment.</div>`;
+      } else {
+        foodList.innerHTML = appState.foods.map(f => {
+          const badgeClass = f.tolerance.includes('Bien toléré')
+            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+            : (f.tolerance.includes('Débit accru') ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300');
+
+          return `
+            <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white">${f.name}</div>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${badgeClass}">${f.tolerance}</span>
+              </div>
+              <button onclick="deleteFood('${f.id}')" class="p-2 text-slate-400 hover:text-rose-600 transition">
+                <i class="ph-bold ph-trash"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderStock() {
+      ['pouches', 'wafers', 'rings'].forEach(key => {
+        const val = appState.stock[key] ?? 0;
+        document.getElementById(`stock-val-${key}`).textContent = val;
+        const badge = document.getElementById(`badge-stock-${key}`);
+        if (val <= 5) {
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      });
+
+      // Références
+      document.getElementById('ref-brand').value = appState.references.brand || '';
+      document.getElementById('ref-diameter').value = appState.references.diameter || '';
+      document.getElementById('ref-model').value = appState.references.model || '';
+      document.getElementById('ref-lppr').value = appState.references.lppr || '';
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderCareHistory();
+      renderOutputAndFood();
+      renderStock();
+    }
+
+    // =========================================================================
+    // 11. DÉMARRAGE DE L'APPLICATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      document.getElementById('care-datetime').value = getLocalDatetimeInputFormat();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
